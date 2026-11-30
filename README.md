@@ -267,6 +267,27 @@ eventhub/
 
 ---
 
+## Running the Playwright Tests with Docker
+
+Only [Docker](https://docs.docker.com/get-docker/) (with Compose v2) is required. Node.js, browsers, npm packages and MySQL are not: the tests target the deployed site. From the repository root:
+
+```bash
+docker compose run --rm tests
+```
+
+The first run builds an image with Node 20 and all Playwright browsers; later runs reuse it. CI (`.github/workflows/playwright.yml`) runs the tests in the same image. The exit code is non-zero if any test fails.
+
+| Task | Command |
+|---|---|
+| Run one file | `docker compose run --rm tests tests/e2e/booking-journeys.spec.js` |
+| Run one test | `docker compose run --rm tests -g "<test title>"` |
+| List tests | `docker compose run --rm tests --list` |
+| Rebuild after changing `package.json` / `package-lock.json` | `docker compose build tests` |
+
+The HTML report is written to `playwright-report/index.html`, and failure screenshots and videos to `test-results/`. Edits to `tests/` and `playwright.config.ts` apply on the next run without a rebuild.
+
+---
+
 ## Playwright Test Selectors
 
 All key UI elements have `data-testid` attributes for Playwright automation:

@@ -1,7 +1,16 @@
+# Run all tests:    docker compose run --rm tests
+# Pass arguments:   docker compose run --rm tests -g "<test title>"
 services:
   tests:
     build: .
-    # Mount report dirs so artifacts are accessible on the host after the run
+    init: true       # reap zombie browser processes, stop cleanly on Ctrl+C
+    ipc: host        # Chromium can run out of memory with Docker's default 64 MB /dev/shm
+    environment:
+      - API_URL      # forwarded from the host only if set
     volumes:
+      # Source is mounted read-only so test edits apply without rebuilding
+      - ./tests:/app/tests:ro
+      - ./playwright.config.ts:/app/playwright.config.ts:ro
+      # Results are written back to the host
       - ./playwright-report:/app/playwright-report
       - ./test-results:/app/test-results

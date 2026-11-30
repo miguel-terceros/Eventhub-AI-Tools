@@ -1,0 +1,8 @@
+# Allowlist: the test image needs only these files. Everything else
+# (node_modules, backend/.env, frontend, reports) stays out of the build context.
+*
+!package.json
+!package-lock.json
+!playwright.config.ts
+!tests
+**/.DS_Store

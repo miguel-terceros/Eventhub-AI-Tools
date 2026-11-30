@@ -1,15 +1,24 @@
-# Use the official Playwright image — browsers pre-installed, no extra setup needed
-FROM mcr.microsoft.com/playwright:v1.58.2-noble
+FROM node:20-bookworm-slim
 
 WORKDIR /app
 
-# Install only the @playwright/test package (browsers already in the image)
+# Copied before the tests so that editing a test does not reinstall anything
 COPY package.json package-lock.json ./
 RUN npm ci --ignore-scripts
 
-# Copy test files
+# All browsers (Chromium, Firefox, WebKit) plus their OS libraries. Uses the
+# Playwright version from package-lock.json, so the two can never get out of sync.
+# ca-certificates: missing from the slim image, and WebKit rejects HTTPS without it.
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates \
+  && npx playwright install --with-deps \
+  && rm -rf /var/lib/apt/lists/*
+
 COPY playwright.config.ts ./
 COPY tests/ ./tests/
 
-# Default: run all tests with a line reporter (CI-friendly)
-CMD ["npx", "playwright", "test", "--reporter=line"]
+# Never try to open the HTML report in a browser inside the container
+ENV PLAYWRIGHT_HTML_OPEN=never
+
+# ENTRYPOINT + CMD: arguments after the service name go to `playwright test`
+ENTRYPOINT ["npx", "playwright", "test"]
+CMD ["--reporter=list,html"]
