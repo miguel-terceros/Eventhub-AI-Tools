@@ -5,6 +5,22 @@ export const TEST_PASSWORD = 'Magiclife1!';
 
 const auth = (token) => ({ Authorization: `Bearer ${token}` });
 
+const TRANSIENT_NETWORK_ERROR = /socket hang up|ECONNRESET|ETIMEDOUT|EPIPE/;
+
+/**
+ * Retries an idempotent request (GET/DELETE) once on a dropped connection.
+ * The API can close an idle keep-alive socket while a test is busy in the browser,
+ * and the next request on that socket then fails with "socket hang up".
+ */
+async function idempotent(send) {
+  try {
+    return await send();
+  } catch (err) {
+    if (!TRANSIENT_NETWORK_ERROR.test(err.message)) throw err;
+    return send();
+  }
+}
+
 /** Registers a throwaway user so tests never wipe data on the shared accounts (strategy A10). */
 export async function apiRegisterUser(request) {
   const email = `test+${Date.now()}${Math.floor(Math.random() * 1000)}@eventhub-qa.com`;
@@ -21,7 +37,7 @@ export async function apiLogin(request, email, password = TEST_PASSWORD) {
 }
 
 export async function apiClearBookings(request, token) {
-  const res = await request.delete(`${API_URL}/bookings`, { headers: auth(token) });
+  const res = await idempotent(() => request.delete(`${API_URL}/bookings`, { headers: auth(token) }));
   expect(res.ok(), `clear bookings: ${res.status()}`).toBeTruthy();
 }
 
@@ -49,7 +65,7 @@ export async function apiCreateFutureEvent(request, token, { price = 149, totalS
 }
 
 export async function apiDeleteEvent(request, token, id) {
-  const res = await request.delete(`${API_URL}/events/${id}`, { headers: auth(token) });
+  const res = await idempotent(() => request.delete(`${API_URL}/events/${id}`, { headers: auth(token) }));
   expect(res.ok(), `delete event ${id}: ${res.status()}`).toBeTruthy();
 }
 
@@ -69,7 +85,7 @@ export async function apiCreateBooking(request, token, { eventId, quantity = 1 }
 }
 
 export async function apiGetBooking(request, token, id) {
-  return request.get(`${API_URL}/bookings/${id}`, { headers: auth(token) });
+  return idempotent(() => request.get(`${API_URL}/bookings/${id}`, { headers: auth(token) }));
 }
 
 export async function uiLoginWithToken(page, token) {
